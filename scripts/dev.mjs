@@ -56,14 +56,25 @@ function stop(code = 0) {
 }
 
 async function waitForRemoteEntry() {
-  const deadline = Date.now() + 180000;
-  while (!stopping && Date.now() < deadline) {
+  return waitUntilReady(async () => {
     try {
       const response = await fetch(`http://localhost:${remote.port}/remoteEntry.json`, { signal: AbortSignal.timeout(1000) });
       if (response.ok) return true;
     } catch {
       // The Angular builder is still starting.
     }
+    return false;
+  });
+}
+
+async function waitForPort(port) {
+  return waitUntilReady(() => portOpen(port));
+}
+
+async function waitUntilReady(probe) {
+  const deadline = Date.now() + 180000;
+  while (!stopping && Date.now() < deadline) {
+    if (await probe()) return true;
     await new Promise((resolveWait) => setTimeout(resolveWait, 500));
   }
   return false;
@@ -93,7 +104,7 @@ if (!await waitForRemoteEntry()) {
   stop(1);
 }
 
-if (!await portOpen(4200)) {
+if (!await waitForPort(4200)) {
   console.error('Shell 在 180 秒內沒有啟動完成。');
   stop(1);
 }
