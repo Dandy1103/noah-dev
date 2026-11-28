@@ -161,10 +161,12 @@ if (!remoteAlreadyUp) launch('npx', ['ng', 'serve', ...(packageMode ? [] : (remo
 if (!await waitForRemoteEntry()) {
   await fail(`Remote ${route} 在 180 秒內沒有提供有效的 remoteEntry.json。`);
 }
+console.log(`Remote ${route} 已就緒（${remote.port}）`);
 
 if (!shellAlreadyUp && !await ensureShell()) {
   await fail('Shell 在 180 秒內沒有啟動完成。');
 }
+console.log('Shell 已就緒（4200）');
 
 console.log(`開 http://localhost:4200/${route}`);
 if (!noOpen && process.platform === 'darwin') {

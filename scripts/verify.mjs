@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const workspace = resolve(root, '..');
 const remotes = JSON.parse(readFileSync(join(root, 'remotes.json'), 'utf8'));
-const manifest = JSON.parse(readFileSync(join(workspace, 'noah-shell/src/assets/federation.manifest.json'), 'utf8'));
 const proxy = readFileSync(join(workspace, 'noah-shell/proxy.conf.mjs'), 'utf8');
+const routes = readFileSync(join(workspace, 'noah-shell/src/app/app.routes.ts'), 'utf8');
 const errors = [];
 
 for (const [route, remote] of Object.entries(remotes)) {
@@ -16,9 +16,9 @@ for (const [route, remote] of Object.entries(remotes)) {
   const proxyPattern = new RegExp(`['"]\/remotes\/${route}['"]\\s*:\\s*remote\\(${remote.port}\\)`);
   if (!proxyPattern.test(proxy)) errors.push(`${route}: Shell proxy 沒有對到 port ${remote.port}`);
 
-  const manifestPath = `/remotes/${route}/remoteEntry.json`;
-  const manifestEntry = manifest[`noah-${route}`];
-  if (manifestEntry !== manifestPath) errors.push(`${route}: federation manifest 不符合 ${manifestPath}`);
+  if (!new RegExp(`remote\\('${route}'\\)`).test(routes)) {
+    errors.push(`${route}: Shell route 沒有設定 remote entry`);
+  }
 
   const packageJson = JSON.parse(readFileSync(projectPackage, 'utf8'));
   const expectedStart = `node ../noah-dev/scripts/dev.mjs ${route}`;
@@ -32,4 +32,4 @@ if (errors.length) {
   process.exit(1);
 }
 
-console.log(`${Object.keys(remotes).length} 個 remote 的專案、port、manifest 與 start 設定一致。`);
+console.log(`${Object.keys(remotes).length} 個 remote 的專案、proxy、route 與 start 設定一致。`);
