@@ -3,6 +3,7 @@ import { createConnection } from 'node:net';
 import { closeSync, existsSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { watchRemoteRebuild } from './reload.mjs';
 
 const devRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workspaceRoot = resolve(devRoot, '..');
@@ -24,6 +25,7 @@ const shellLockPath = join(devRoot, '.shell-start.lock');
 const children = new Set();
 let stopping = false;
 let shellLockFd = null;
+let stopRemoteReload;
 
 function portOpen(port) {
   const probe = (host) => new Promise((resolveProbe, rejectProbe) => {
@@ -54,6 +56,7 @@ function launch(command, commandArgs, cwd) {
 function stop(code = 0) {
   if (stopping) return;
   stopping = true;
+  stopRemoteReload?.();
   releaseShellLock();
   for (const child of children) child.kill('SIGINT');
   setTimeout(() => process.exit(code), 200);
@@ -70,6 +73,7 @@ async function fail(message) {
   console.error(message);
   if (!stopping) {
     stopping = true;
+    stopRemoteReload?.();
     releaseShellLock();
     for (const child of children) child.kill('SIGINT');
   }
@@ -162,6 +166,13 @@ if (!await waitForRemoteEntry()) {
   await fail(`Remote ${route} 在 180 秒內沒有提供有效的 remoteEntry.json。`);
 }
 console.log(`Remote ${route} 已就緒（${remote.port}）`);
+
+const manifest = join(remoteRoot, 'dist', remote.project, 'browser', 'remoteEntry.json');
+try {
+  stopRemoteReload = await watchRemoteRebuild(route, manifest);
+} catch (error) {
+  console.warn(`無法監看 ${route} 的熱更新：${error.message}`);
+}
 
 if (!shellAlreadyUp && !await ensureShell()) {
   await fail('Shell 在 180 秒內沒有啟動完成。');
