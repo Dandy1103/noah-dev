@@ -28,4 +28,4 @@ npm start -- hrm --package --no-open
 npm run verify
 ```
 
-這會比對所有 remote 的專案目錄、port、Shell proxy、federation manifest 與各 app 的 `start` 指令。
+這會比對所有 remote 的專案目錄、port、Shell proxy、Shell route 與各 app 的 `start` 指令。
