@@ -1,0 +1,18 @@
+{
+  "portal": { "project": "noah-portal", "port": 4300 },
+  "hrm": { "project": "noah-hrm", "port": 4301 },
+  "notice": { "project": "noah-notice", "port": 4302 },
+  "notify": { "project": "noah-notify", "port": 4303 },
+  "docs": { "project": "noah-docs", "port": 4304 },
+  "calendar": { "project": "noah-calendar", "port": 4305 },
+  "account": { "project": "noah-account", "port": 4306 },
+  "apps": { "project": "noah-apps", "port": 4307 },
+  "crm": { "project": "noah-crm", "port": 4308 },
+  "erp": { "project": "noah-erp", "port": 4309 },
+  "itsm": { "project": "noah-itsm", "port": 4310 },
+  "lms": { "project": "noah-lms", "port": 4311 },
+  "approval": { "project": "noah-approval", "port": 4312 },
+  "affairs": { "project": "noah-affairs", "port": 4313 },
+  "payroll": { "project": "noah-payroll", "port": 4314 },
+  "project": { "project": "noah-project", "port": 4315 }
+}
