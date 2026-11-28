@@ -67,8 +67,27 @@ function releaseShellLock() {
 
 async function fail(message) {
   console.error(message);
-  stop(1);
+  if (!stopping) {
+    stopping = true;
+    releaseShellLock();
+    for (const child of children) child.kill('SIGINT');
+  }
   await new Promise((resolveWait) => setTimeout(resolveWait, 250));
+  process.exit(1);
+}
+
+function clearStaleShellLock() {
+  try {
+    const owner = Number(readFileSync(shellLockPath, 'utf8').trim());
+    if (owner > 0) {
+      process.kill(owner, 0);
+      return false;
+    }
+  } catch (error) {
+    if (error?.code !== 'ESRCH' && error?.code !== 'ENOENT') return false;
+  }
+  try { unlinkSync(shellLockPath); } catch { /* Another process removed it. */ }
+  return true;
 }
 
 async function waitForRemoteEntry() {
@@ -100,6 +119,7 @@ async function ensureShell() {
       return ready;
     } catch (error) {
       if (error?.code !== 'EEXIST') throw error;
+      clearStaleShellLock();
       await new Promise((resolveWait) => setTimeout(resolveWait, 500));
     }
   }
