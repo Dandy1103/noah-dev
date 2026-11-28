@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createConnection } from 'node:net';
-import { existsSync, readFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,8 +19,10 @@ if (!route || !config[route]) {
 const remote = config[route];
 const remoteRoot = join(workspaceRoot, remote.project);
 const shellRoot = join(workspaceRoot, 'noah-shell');
+const shellLockPath = join(devRoot, '.shell-start.lock');
 const children = new Set();
 let stopping = false;
+let shellLockFd = null;
 
 function portOpen(port) {
   const probe = (host) => new Promise((resolveProbe, rejectProbe) => {
@@ -51,20 +53,57 @@ function launch(command, commandArgs, cwd) {
 function stop(code = 0) {
   if (stopping) return;
   stopping = true;
+  releaseShellLock();
   for (const child of children) child.kill('SIGINT');
   setTimeout(() => process.exit(code), 200);
+}
+
+function releaseShellLock() {
+  if (shellLockFd === null) return;
+  closeSync(shellLockFd);
+  shellLockFd = null;
+  try { unlinkSync(shellLockPath); } catch { /* Another process already cleaned it up. */ }
+}
+
+async function fail(message) {
+  console.error(message);
+  stop(1);
+  await new Promise((resolveWait) => setTimeout(resolveWait, 250));
 }
 
 async function waitForRemoteEntry() {
   return waitUntilReady(async () => {
     try {
       const response = await fetch(`http://localhost:${remote.port}/remoteEntry.json`, { signal: AbortSignal.timeout(1000) });
-      if (response.ok) return true;
+      if (!response.ok) return false;
+      const manifest = await response.json();
+      return Array.isArray(manifest.exposes) && manifest.exposes.length > 0;
     } catch {
       // The Angular builder is still starting.
     }
     return false;
   });
+}
+
+async function ensureShell() {
+  if (await portOpen(4200)) return true;
+  const deadline = Date.now() + 180000;
+  while (!stopping && Date.now() < deadline) {
+    if (await portOpen(4200)) return true;
+    try {
+      shellLockFd = openSync(shellLockPath, 'wx');
+      writeFileSync(shellLockFd, `${process.pid}\n`);
+      if (await portOpen(4200)) return true;
+      launch('npm', ['start'], shellRoot);
+      const ready = await waitForPort(4200);
+      releaseShellLock();
+      return ready;
+    } catch (error) {
+      if (error?.code !== 'EEXIST') throw error;
+      await new Promise((resolveWait) => setTimeout(resolveWait, 500));
+    }
+  }
+  return false;
 }
 
 async function waitForPort(port) {
@@ -96,17 +135,14 @@ const shellAlreadyUp = await portOpen(4200);
 const remoteAlreadyUp = await portOpen(remote.port);
 console.log(`啟動 ${route}：Shell 4200，Remote ${remote.port}`);
 
-if (!remoteAlreadyUp) launch('npx', ['ng', 'serve'], remoteRoot);
-if (!shellAlreadyUp) launch('npm', ['start'], shellRoot);
+if (!remoteAlreadyUp) launch('npx', ['ng', 'serve', ...(remote.serveArgs ?? [])], remoteRoot);
 
 if (!await waitForRemoteEntry()) {
-  console.error(`Remote ${route} 在 180 秒內沒有提供 remoteEntry.json。`);
-  stop(1);
+  await fail(`Remote ${route} 在 180 秒內沒有提供有效的 remoteEntry.json。`);
 }
 
-if (!await waitForPort(4200)) {
-  console.error('Shell 在 180 秒內沒有啟動完成。');
-  stop(1);
+if (!shellAlreadyUp && !await ensureShell()) {
+  await fail('Shell 在 180 秒內沒有啟動完成。');
 }
 
 console.log(`開 http://localhost:4200/${route}`);
