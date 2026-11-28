@@ -1,31 +1,221 @@
-# noah-dev
+# Noah 開發啟動器
 
-微前端 workspace 的共用開發啟動器。
+`noah-dev` 是 Noah 微前端 workspace 的共用開發啟動器。
 
-## 分支慣例
+平常開發時，你只需要在任一個 remote 專案執行 `npm start`。啟動器會找到對應的 remote，確認它已經可以提供 `remoteEntry.json`，再啟動共用的 Shell。這樣每個 app 不必各自維護一份啟動 Shell 的腳本，也不會因為多個 app 同時啟動而重複佔用 4200 port。
 
-- `master`：穩定版本
-- `develop`：日常開發與整合
+## 先了解目前的架構
 
-## 啟動 remote
+Noah 由一個 Shell 和多個 remote 組成：
 
-在 `noah-dev` 目錄執行：
+- Shell：`noah-shell`，開發 port 是 `4200`
+- Remote：各個功能專案，開發 port 是 `4300` 到 `4315`
+- `noah-dev`：負責依序啟動 remote 和 Shell，不是產品 runtime，也不會部署到 Railway
+
+Shell 只會在使用者進入某個 app 時載入該 app 的 `remoteEntry.json`。因此啟動 notice 時，不需要先啟動其他 15 個 remote。
+
+## 開始使用
+
+請先確認各專案位於同一層目錄，例如：
+
+```text
+Side Project/
+├── noah-dev/
+├── noah-shell/
+├── noah-notice/
+├── noah-hrm/
+└── ...
+```
+
+在第一次使用前，請先安裝依賴：
+
+```bash
+cd noah-dev
+npm install
+```
+
+接著到要開發的 remote 專案執行原本的指令即可：
+
+```bash
+cd ../noah-notice
+npm start
+```
+
+也可以直接從 `noah-dev` 啟動指定 app：
 
 ```bash
 npm start -- notice
-npm start -- hrm
-npm start -- portal --no-open
-npm start -- hrm --package --no-open
 ```
 
-啟動器會依 `remotes.json` 找到相鄰的 remote 專案，檢查 Shell 與 remote 是否已在執行，必要時才啟動，並等待 `remoteEntry.json` 可用後才開啟瀏覽器。
+啟動成功後，瀏覽器會開啟：
 
-啟動器會先完成 remote，再啟動 Shell，避免 Shell 在 remote 尚未提供 `remoteEntry.json` 時發出 proxy 錯誤。多個 app 同時啟動時會共用 Shell lock，不會重複啟動 4200。
+```text
+http://localhost:4200/notice
+```
 
-## 驗證設定
+如果不希望自動開瀏覽器：
+
+```bash
+npm start -- notice --no-open
+```
+
+## 常用指令
+
+### 啟動其他 remote
+
+```bash
+npm start -- portal
+npm start -- hrm
+npm start -- docs
+npm start -- approval
+```
+
+可用的 route、專案和 port 都集中在 [`remotes.json`](./remotes.json)。目前設定如下：
+
+| Route | 專案 | Port |
+| --- | --- | ---: |
+| `portal` | `noah-portal` | 4300 |
+| `hrm` | `noah-hrm` | 4301 |
+| `notice` | `noah-notice` | 4302 |
+| `notify` | `noah-notify` | 4303 |
+| `docs` | `noah-docs` | 4304 |
+| `calendar` | `noah-calendar` | 4305 |
+| `account` | `noah-account` | 4306 |
+| `apps` | `noah-apps` | 4307 |
+| `crm` | `noah-crm` | 4308 |
+| `erp` | `noah-erp` | 4309 |
+| `itsm` | `noah-itsm` | 4310 |
+| `lms` | `noah-lms` | 4311 |
+| `approval` | `noah-approval` | 4312 |
+| `affairs` | `noah-affairs` | 4313 |
+| `payroll` | `noah-payroll` | 4314 |
+| `project` | `noah-project` | 4315 |
+
+HRM 的本地啟動會自動加上 `--configuration ui-local`：
+
+```bash
+npm start -- hrm
+```
+
+若要使用 remote 自己的 package 設定，不套用這個額外設定：
+
+```bash
+npm start -- hrm --package
+```
+
+### 驗證 workspace 設定
 
 ```bash
 npm run verify
 ```
 
-這會比對所有 remote 的專案目錄、port、Shell proxy、Shell route 與各 app 的 `start` 指令。
+這會檢查：
+
+- `remotes.json` 裡的專案目錄是否存在
+- 每個 remote 是否有對應的 Shell proxy 和 port
+- Shell route 是否有設定 remote entry
+- 各 remote 的 `npm start` 是否指向共用啟動器
+
+修改 remote 名稱、port 或新增 app 後，請先跑這個指令再提交變更。
+
+## 啟動時會發生什麼事
+
+執行 `npm start -- notice` 時，流程如下：
+
+1. 讀取 `remotes.json`，找到 `noah-notice` 和 port `4302`。
+2. 如果 4302 已經有服務，就沿用現有服務；否則啟動 notice。
+3. 等待 notice 的 `remoteEntry.json` 可讀取，且內容包含 exposes。
+4. 確認 Shell 的 4200 是否已經啟動；沒有才啟動 Shell。
+5. Shell ready 後輸出入口網址，並依設定開啟瀏覽器。
+
+終端機中看到以下訊息，代表啟動順序已完成：
+
+```text
+Remote notice 已就緒（4302）
+Shell 已就緒（4200）
+開 http://localhost:4200/notice
+```
+
+按 `Ctrl+C` 會停止這次由啟動器建立的 child process。若 Shell 原本已經在執行，啟動器不會把它關掉。
+
+## 常見問題
+
+### 只看到網址，程式是不是停止了？
+
+不是。這是一個 watch mode 的開發伺服器，啟動完成後會持續佔用終端機等待檔案變更。只要 4200 和對應 remote port 還在監聽，就代表服務仍在執行。
+
+### 顯示 port 已被使用
+
+通常是另一個 terminal 已經啟動相同的 app，或前一次程序沒有正常結束。先確認目前是否能直接開啟：
+
+```bash
+curl -I http://localhost:4200/notice
+curl -I http://localhost:4302/remoteEntry.json
+```
+
+如果服務是正常的，可以直接沿用，不需要再開第二次。
+
+### Shell 有 remote 載入錯誤
+
+先確認對應 remote 的 `remoteEntry.json`：
+
+```bash
+curl -I http://localhost:4302/remoteEntry.json
+```
+
+如果沒有回應，先在該 remote 的 terminal 看編譯錯誤。Shell 只會載入目前使用的 app，不需要為了開 notice 把所有 remote 都啟動。
+
+### 如何停止服務
+
+在啟動器所在的 terminal 按：
+
+```text
+Ctrl+C
+```
+
+如果需要確認 port 是否已釋放：
+
+```bash
+lsof -nP -iTCP:4200 -sTCP:LISTEN
+lsof -nP -iTCP:4302 -sTCP:LISTEN
+```
+
+## 新增或調整 remote
+
+新增 remote 時，請同步完成以下項目：
+
+1. 在 [`remotes.json`](./remotes.json) 加入 route、專案名稱和 port。
+2. 在 Shell 的 `proxy.conf.mjs` 加入 `/remotes/<route>` 對應。
+3. 在 Shell 的 `src/app/app.routes.ts` 加入 route。
+4. 在 Shell 的 `src/app/core/app-manifest.ts` 加入導覽與版面設定。
+5. 把 remote 的 `package.json` `start` 改成：
+
+   ```json
+   "start": "node ../noah-dev/scripts/dev.mjs <route>"
+   ```
+
+6. 執行：
+
+   ```bash
+   npm run verify
+   ```
+
+不要在各 remote 內複製一份 Shell 啟動腳本。所有共用的啟動、等待、lock 和清理邏輯都應該留在這個專案。
+
+## 分支慣例
+
+- `master`：可視為穩定版本，不直接放日常試驗性修改。
+- `develop`：日常開發與整合分支。
+
+目前 `noah-dev` 的開發工作以 `develop` 為主；確認啟動流程和所有 remote 都通過 `npm run verify` 後，再合併到 `master`。
+
+## 這個專案不負責什麼
+
+`noah-dev` 只負責本機開發啟動，不負責：
+
+- 建置或部署正式版
+- 管理 Railway、Bucket 或其他雲端資源
+- 修改 remote 的業務邏輯
+- 取代 Shell 的 federation route 設定
+
+正式部署時，請依 Shell 和各 remote 專案既有的 build、publish 流程處理。
