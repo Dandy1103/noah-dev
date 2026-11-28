@@ -10,6 +10,7 @@ const config = JSON.parse(readFileSync(join(devRoot, 'remotes.json'), 'utf8'));
 const args = process.argv.slice(2);
 const route = args.find((arg) => !arg.startsWith('--')) ?? '';
 const noOpen = args.includes('--no-open');
+const packageMode = args.includes('--package');
 
 if (!route || !config[route]) {
   console.error(`用法：npm start -- <remote> [--no-open]\n可用 remote：${Object.keys(config).join(', ')}`);
@@ -155,7 +156,7 @@ const shellAlreadyUp = await portOpen(4200);
 const remoteAlreadyUp = await portOpen(remote.port);
 console.log(`啟動 ${route}：Shell 4200，Remote ${remote.port}`);
 
-if (!remoteAlreadyUp) launch('npx', ['ng', 'serve', ...(remote.serveArgs ?? [])], remoteRoot);
+if (!remoteAlreadyUp) launch('npx', ['ng', 'serve', ...(packageMode ? [] : (remote.serveArgs ?? []))], remoteRoot);
 
 if (!await waitForRemoteEntry()) {
   await fail(`Remote ${route} 在 180 秒內沒有提供有效的 remoteEntry.json。`);

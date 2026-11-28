@@ -15,6 +15,7 @@
 npm start -- notice
 npm start -- hrm
 npm start -- portal --no-open
+npm start -- hrm --package --no-open
 ```
 
 啟動器會依 `remotes.json` 找到相鄰的 remote 專案，檢查 Shell 與 remote 是否已在執行，必要時才啟動，並等待 `remoteEntry.json` 可用後才開啟瀏覽器。
