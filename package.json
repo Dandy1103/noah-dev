@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/dev.mjs",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "check:frontend": "node scripts/check-frontend.mjs",
+    "update:ui": "node scripts/update-ui.mjs"
   }
 }

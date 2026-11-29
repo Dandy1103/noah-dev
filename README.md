@@ -4,6 +4,22 @@
 
 平常開發時，你只需要在任一個 remote 專案執行 `npm start`。啟動器會找到對應的 remote，確認它已經可以提供 `remoteEntry.json`，再啟動共用的 Shell。這樣每個 app 不必各自維護一份啟動 Shell 的腳本，也不會因為多個 app 同時啟動而重複佔用 4200 port。
 
+所有 Noah 前端 AP、Shell 和共用套件共用同一份[前端開發規則](FRONTEND-DEVELOPMENT.md)。 各專案根目錄的 `AGENTS.md` 會引導 Codex 先讀這份規則，從總工作區或各個 AP 開啟新作業時都能找到。
+
+## 共用前端 CI
+
+Shell 和所有 AP 的 PR 使用 `.github/workflows/frontend-ci.yml`。規則檢查和建置步驟在本專案維護，各 AP 的 workflow 只負責呼叫。
+
+在本機從 `noah-dev` 執行下列指令，檢查目標 AP 相對於目前提交的變更。
+
+```bash
+npm run check:frontend -- ../noah-notice
+```
+
+可加 `--base <commit>` 檢查相對於指定提交的變更，或用 `--theme-only` 盤點共用佈景引用。
+
+共用佈景的版本先由 `noah-ui` 發布，再從 `noah-dev` 執行 `npm run update:ui -- <已發布版本>`。這個指令會確認該版本含共用佈景，並更新 Shell 和所有 AP 的 `package.json` 與鎖檔。執行後審查各專案的依賴變更，再併入呼叫共用 CI 的 PR。
+
 ## 先了解目前的架構
 
 Noah 由一個 Shell 和多個 remote 組成：
