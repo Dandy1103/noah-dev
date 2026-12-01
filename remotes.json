@@ -1,6 +1,6 @@
 {
   "portal": { "project": "noah-portal", "port": 4300 },
-  "hrm": { "project": "noah-hrm", "port": 4301, "serveArgs": ["--configuration", "ui-local"] },
+  "hrm": { "project": "noah-hrm", "port": 4301 },
   "notice": { "project": "noah-notice", "port": 4302 },
   "notify": { "project": "noah-notify", "port": 4303 },
   "docs": { "project": "noah-docs", "port": 4304 },

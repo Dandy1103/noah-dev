@@ -6,9 +6,7 @@
 
 所有 Noah 前端 AP、Shell 和共用套件共用同一份[前端開發規則](FRONTEND-DEVELOPMENT.md)。 各專案根目錄的 `AGENTS.md` 會引導 Codex 先讀這份規則，從總工作區或各個 AP 開啟新作業時都能找到。
 
-## 共用前端 CI
-
-Shell 和所有 AP 的 PR 使用 `.github/workflows/frontend-ci.yml`。規則檢查和建置步驟在本專案維護，各 AP 的 workflow 只負責呼叫。
+## 前端規則檢查
 
 在本機從 `noah-dev` 執行下列指令，檢查目標 AP 相對於目前提交的變更。
 
@@ -18,7 +16,7 @@ npm run check:frontend -- ../noah-notice
 
 可加 `--base <commit>` 檢查相對於指定提交的變更，或用 `--theme-only` 盤點共用佈景引用。
 
-共用佈景的版本先由 `noah-ui` 發布，再從 `noah-dev` 執行 `npm run update:ui -- <已發布版本>`。這個指令會確認該版本含共用佈景，並更新 Shell 和所有 AP 的 `package.json` 與鎖檔。執行後審查各專案的依賴變更，再併入呼叫共用 CI 的 PR。
+共用佈景的版本先由 `noah-ui` 發布，再從 `noah-dev` 執行 `npm run update:ui -- <已發布版本>`。這個指令會確認該版本含共用佈景，並更新 Shell 和所有 AP 的 `package.json` 與鎖檔。執行後確認各專案的依賴變更與建置結果，再提交變更。
 
 ## 先了解目前的架構
 
@@ -43,17 +41,24 @@ Side Project/
 └── ...
 ```
 
-在第一次使用前，請先安裝依賴：
+第一次安裝 AP 的依賴前，先登入 GitHub Packages。輸入 GitHub 帳號，密碼欄填有 `read:packages` 權限的 personal access token（classic）。登入憑證存在自己的 `~/.npmrc`，所有 AP 可以共用。
+
+```bash
+npm login --scope=@dandy1103 --auth-type=legacy --registry=https://npm.pkg.github.com
+```
+
+接著安裝啟動器的依賴：
 
 ```bash
 cd noah-dev
 npm install
 ```
 
-接著到要開發的 remote 專案執行原本的指令即可：
+第一次開發某個 AP 時，先在該 repo 執行 `npm ci`，再啟動：
 
 ```bash
 cd ../noah-notice
+npm ci
 npm start
 ```
 
@@ -107,16 +112,10 @@ npm start -- approval
 | `payroll` | `noah-payroll` | 4314 |
 | `project` | `noah-project` | 4315 |
 
-HRM 的本地啟動會自動加上 `--configuration ui-local`：
+HRM 和其他 remote 使用相同的本地啟動方式：
 
 ```bash
 npm start -- hrm
-```
-
-若要使用 remote 自己的 package 設定，不套用這個額外設定：
-
-```bash
-npm start -- hrm --package
 ```
 
 ### 驗證 workspace 設定
