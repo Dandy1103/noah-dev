@@ -66,6 +66,7 @@
 
 - **規則只在 `noah-dev/FRONTEND-DEVELOPMENT.md` 維護一份。** 工作區與各 AP 的 `AGENTS.md` 都指到這份文件，`noah-dev` README 也提供同一入口。個別 AP 的補充內容只寫自己的業務或技術限制。
 - 元件、色票、utilities 和通用邏輯修在各自的共用套件，由套件更新帶到使用端。單獨 checkout 的 AP 也以 `noah-dev` 版本庫中的這份文件為準。
+- 各 repo 的 `.github/workflows/publish-platform.yml` 負責安裝依賴、建置並上傳成品。
 - Shell 和各 AP 的 PR 呼叫 `noah-dev/.github/workflows/frontend-ci.yml`。共同流程檢查已安裝套件是否含共用佈景、AP 的主題引用與重複色票，再對新增和修改的程式檢查內嵌模板、行內樣式、AP 的自訂 class 和樣式覆蓋，最後建置 AP。
 
 ## 交付前確認
