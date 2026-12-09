@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Dandy1103/noah-dev
-          ref: develop
+          ref: master
           path: .noah-dev
           persist-credentials: false
       - run: npm ci --no-audit --no-fund

@@ -219,10 +219,9 @@ lsof -nP -iTCP:4302 -sTCP:LISTEN
 
 ## 分支慣例
 
-- `master`：可視為穩定版本，不直接放日常試驗性修改。
-- `develop`：日常開發與整合分支。
+- `master`：目前唯一的開發、整合與部署分支。
 
-目前 `noah-dev` 的開發工作以 `develop` 為主；確認啟動流程和所有 remote 都通過 `npm run verify` 後，再合併到 `master`。
+目前 `noah-dev` 的開發、整合與部署工作都以 `master` 為主。
 
 ## 這個專案不負責什麼
 
