@@ -26,6 +26,8 @@ const children = new Set();
 let stopping = false;
 let shellLockFd = null;
 let stopRemoteReload;
+const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const npxCommand = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 
 function portOpen(port) {
   const probe = (host) => new Promise((resolveProbe, rejectProbe) => {
@@ -44,7 +46,10 @@ function portOpen(port) {
 }
 
 function launch(command, commandArgs, cwd) {
-  const child = spawn(command, commandArgs, { cwd, stdio: 'inherit' });
+  const isWindowsCommand = process.platform === 'win32' && (command === 'npm.cmd' || command === 'npx.cmd');
+  const executable = isWindowsCommand ? (process.env.ComSpec ?? 'cmd.exe') : command;
+  const args = isWindowsCommand ? ['/d', '/s', '/c', command, ...commandArgs] : commandArgs;
+  const child = spawn(executable, args, { cwd, stdio: 'inherit' });
   children.add(child);
   child.on('exit', (code, signal) => {
     children.delete(child);
@@ -118,7 +123,7 @@ async function ensureShell() {
       shellLockFd = openSync(shellLockPath, 'wx');
       writeFileSync(shellLockFd, `${process.pid}\n`);
       if (await portOpen(4200)) return true;
-      launch('npm', ['start'], shellRoot);
+      launch(npmCommand, ['start'], shellRoot);
       const ready = await waitForPort(4200);
       releaseShellLock();
       return ready;
@@ -160,7 +165,7 @@ const shellAlreadyUp = await portOpen(4200);
 const remoteAlreadyUp = await portOpen(remote.port);
 console.log(`啟動 ${route}：Shell 4200，Remote ${remote.port}`);
 
-if (!remoteAlreadyUp) launch('npx', ['ng', 'serve', ...(packageMode ? [] : (remote.serveArgs ?? []))], remoteRoot);
+if (!remoteAlreadyUp) launch(npxCommand, ['ng', 'serve', ...(packageMode ? [] : (remote.serveArgs ?? []))], remoteRoot);
 
 if (!await waitForRemoteEntry()) {
   await fail(`Remote ${route} 在 180 秒內沒有提供有效的 remoteEntry.json。`);
