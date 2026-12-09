@@ -2,6 +2,10 @@
 
 適用於所有 Noah 前端 AP、Shell 和前端共用套件。開工前先讀這份規則，再看各 AP 的業務規則和技術限制。
 
+## 本機 API 與資料庫
+
+前端本機開發只啟動 Angular remote／Shell，不啟動 `noah-core`，也不連本機 PostgreSQL。前端的 `/api`、登入與資料透過 dev proxy 連到 `noah-core` develop，使用 develop DB。前端專案不建立或依賴 `.env.local`；後端環境變數只在 `noah-core` 的部署環境維護。
+
 ## 先判斷能不能共用
 
 - 開工和交付前都要檢查共用機會。先找 `noah-ui` 和 `noah-common` 已有的能力，再決定要沿用、擴充，還是新增。這次改動碰到可共用的程式時，連共用實作和呼叫端一起整理。
@@ -142,9 +146,8 @@
 
 - **規則只在 `noah-dev/FRONTEND-DEVELOPMENT.md` 維護一份。** 工作區與各 AP 的 `AGENTS.md` 都指到這份文件，`noah-dev` README 也提供同一入口。個別 AP 的補充內容只寫自己的業務或技術限制。
 - 元件、色票、utilities 和通用邏輯修在各自的共用套件，由套件更新帶到使用端。單獨 checkout 的 AP 也以 `noah-dev` 版本庫中的這份文件為準。
-- 各 repo 的 `.github/workflows/publish-platform.yml` 負責安裝依賴、建置並上傳成品。
+- Shell 和各 AP 的前端規則可在 `noah-dev` 用 `npm run check:frontend -- ../<repo>` 檢查。各 repo 的 `.github/workflows/publish-platform.yml` 負責安裝依賴、建置並上傳成品。
 - Shell 和各 AP 的 PR 呼叫 `noah-dev/.github/workflows/frontend-ci.yml`。共同流程檢查已安裝套件是否含共用佈景、AP 的主題引用與重複色票，再對新增和修改的程式檢查內嵌模板、行內樣式、AP 的自訂 class 和樣式覆蓋，最後建置 AP。
-- Shell 和各 AP 的前端規則可在 `noah-dev` 用 `npm run check:frontend -- ../<repo>` 檢查。發布時由 Platform 的共用 workflow 安裝依賴、建置並上傳成品。
 
 ## 交付前確認
 
