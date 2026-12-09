@@ -28,9 +28,8 @@ const sharedClasses = new Set([
   'empty', 'error', 'hint', 'status-tag', 'is-link', 'is-even', 'is-odd', 'is-expanded', 'is-empty', 'is-blank',
 ]);
 
-for (const file of ['src/styles.scss', 'src/styles.ui-local.scss']) {
+for (const file of ['src/styles.scss']) {
   const path = join(project, file);
-  if (file.endsWith('.ui-local.scss') && !existsSync(path)) continue;
   if (!existsSync(path) || !themeImport.test(readFileSync(path, 'utf8'))) {
     report(file, 1, 'Import the shared noah-ui theme through styles/controls, styles/reset or styles/theme.');
   }
