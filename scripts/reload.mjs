@@ -1,4 +1,5 @@
-import { unwatchFile, watchFile } from 'node:fs';
+import { statSync, unwatchFile, watch, watchFile } from 'node:fs';
+import { basename, dirname } from 'node:path';
 import { createServer } from 'node:http';
 
 const reloadUrl = 'http://127.0.0.1:4390';
@@ -72,17 +73,45 @@ export async function watchRemoteRebuild(route, manifestPath) {
     }
   }
 
-  function onManifestChange(current, previous) {
-    if (current.size === 0 || current.mtimeMs === previous.mtimeMs) return;
+  function manifestVersion() {
+    try {
+      const stat = statSync(manifestPath, { bigint: true });
+      if (stat.size > 0n) return `${stat.ino}:${stat.mtimeNs}:${stat.size}`;
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.warn(`無法讀取 ${route} 更新狀態：${error.message}`);
+    }
+  }
+
+  let lastVersion = manifestVersion();
+  function onManifestChange() {
+    const version = manifestVersion();
+    if (stopped || !version || version === lastVersion) return;
+    lastVersion = version;
     void notify().catch((error) => console.warn(`無法通知 Shell 更新 ${route}：${error.message}`));
   }
 
   await ensureRelay();
   // Native Federation writes the manifest after it publishes the new bundles.
-  watchFile(manifestPath, { interval: 300 }, onManifestChange);
+  let watcher;
+  let timer;
+  const manifestName = basename(manifestPath);
+  try {
+    watcher = watch(dirname(manifestPath), (_event, name) => {
+      if (name && name !== manifestName) return;
+      clearTimeout(timer);
+      timer = setTimeout(onManifestChange, 25);
+    });
+    watcher.on('error', () => watcher.close());
+  } catch (error) {
+    console.warn(`改用輪詢監看 ${route}：${error.message}`);
+  }
+  // Also covers missing native events and replacement of the watched directory.
+  watchFile(manifestPath, { interval: watcher ? 1000 : 300 }, onManifestChange);
 
   return () => {
     stopped = true;
+    clearTimeout(timer);
+    watcher?.close();
     unwatchFile(manifestPath, onManifestChange);
     for (const client of clients) client.end();
     relay?.close();

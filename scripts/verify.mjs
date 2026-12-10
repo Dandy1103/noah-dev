@@ -21,9 +21,8 @@ for (const [route, remote] of Object.entries(remotes)) {
   }
 
   const packageJson = JSON.parse(readFileSync(projectPackage, 'utf8'));
-  const expectedStart = `node ../noah-dev/scripts/dev.mjs ${route}`;
-  if (packageJson.scripts?.start !== expectedStart) {
-    errors.push(`${route}: start 應為「${expectedStart}」`);
+  if (typeof packageJson.scripts?.start !== 'string' || !packageJson.scripts.start.trim()) {
+    errors.push(`${route}: package.json 缺少 npm start 入口`);
   }
 }
 

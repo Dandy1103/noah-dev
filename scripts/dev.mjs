@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createConnection } from 'node:net';
+import { createInterface } from 'node:readline';
 import { closeSync, existsSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,14 +47,32 @@ function portOpen(port) {
 }
 
 function launch(command, commandArgs, cwd) {
+  const label = cwd === shellRoot ? 'Shell' : `Remote ${route}`;
   const isWindowsCommand = process.platform === 'win32' && (command === 'npm.cmd' || command === 'npx.cmd');
   const executable = isWindowsCommand ? (process.env.ComSpec ?? 'cmd.exe') : command;
   const args = isWindowsCommand ? ['/d', '/s', '/c', command, ...commandArgs] : commandArgs;
-  const child = spawn(executable, args, { cwd, stdio: 'inherit' });
+  const child = spawn(executable, args, { cwd, stdio: ['inherit', 'pipe', 'pipe'] });
+  const recent = [];
+  for (const [input, output] of [[child.stdout, process.stdout], [child.stderr, process.stderr]]) {
+    createInterface({ input, crlfDelay: Infinity }).on('line', (line) => {
+      output.write(`[${label}] ${line}\n`);
+      if (!line.trim()) return;
+      recent.push(line.slice(-2000));
+      if (recent.length > 12) recent.shift();
+    });
+  }
   children.add(child);
+  child.once('error', (error) => {
+    if (stopping) return;
+    console.error(`[${label}] 子程序錯誤：${error.message}（無退出碼）`);
+    stop(1);
+  });
   child.on('exit', (code, signal) => {
     children.delete(child);
-    if (!stopping && !signal && code) stop(code);
+    if (stopping) return;
+    console.error(`[${label}] 已退出，退出碼：${code ?? '無'}${signal ? `，訊號：${signal}` : ''}`);
+    child.once('close', () => console.error(`[${label}] 退出前的輸出：\n${recent.join('\n') || '（沒有輸出）'}`));
+    if (!signal && code) stop(code);
   });
   return child;
 }
