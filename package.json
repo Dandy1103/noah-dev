@@ -5,8 +5,14 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/dev.mjs",
+    "start:federated": "node scripts/dev.mjs --federated",
     "verify": "node scripts/verify.mjs",
     "check:frontend": "node scripts/check-frontend.mjs",
     "update:ui": "node scripts/update-ui.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^16.5.0"
   }
 }

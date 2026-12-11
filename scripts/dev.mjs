@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createConnection } from 'node:net';
 import { createInterface } from 'node:readline';
+import { realpathSync, symlinkSync } from 'node:fs';
 import { closeSync, existsSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -141,11 +142,13 @@ async function ensureShell() {
     try {
       shellLockFd = openSync(shellLockPath, 'wx');
       writeFileSync(shellLockFd, `${process.pid}\n`);
-      if (await portOpen(4200)) return true;
-      launch(npmCommand, ['start'], shellRoot);
-      const ready = await waitForPort(4200);
-      releaseShellLock();
-      return ready;
+      try {
+        if (await portOpen(4200)) return true;
+        launch(npmCommand, ['start'], shellRoot);
+        return await waitForPort(4200);
+      } finally {
+        releaseShellLock();
+      }
     } catch (error) {
       if (error?.code !== 'EEXIST') throw error;
       clearStaleShellLock();
@@ -180,16 +183,38 @@ if (!existsSync(join(shellRoot, 'package.json'))) {
   process.exit(1);
 }
 
-const shellAlreadyUp = await portOpen(4200);
+if (route === 'hrm' && !packageMode && !args.includes('--federated')) {
+  const source = join(remoteRoot, 'src');
+  const link = join(shellRoot, 'src', 'local-hrm');
+  if (!existsSync(link)) symlinkSync(source, link, process.platform === 'win32' ? 'junction' : 'dir');
+  if (realpathSync(link) !== realpathSync(source)) throw new Error(`本機 HRM 來源不符：${link}`);
+  console.log('本機 Shell + HRM：http://localhost:4201/hrm');
+  launch(process.execPath, ['node_modules/@angular/cli/bin/ng.js', 'run', 'noah-shell:serve-original:hrm'], shellRoot);
+} else {
+  await startFederated();
+}
+
+async function startFederated() {
 const remoteAlreadyUp = await portOpen(remote.port);
 console.log(`啟動 ${route}：Shell 4200，Remote ${remote.port}`);
 
 if (!remoteAlreadyUp) launch(npxCommand, ['ng', 'serve', ...(packageMode ? [] : (remote.serveArgs ?? []))], remoteRoot);
 
-if (!await waitForRemoteEntry()) {
-  await fail(`Remote ${route} 在 180 秒內沒有提供有效的 remoteEntry.json。`);
+try {
+  await Promise.all([
+    ensureShell().then(ready => {
+      if (!ready) throw new Error('Shell 在 180 秒內沒有啟動完成。');
+      console.log('Shell 已就緒（4200）');
+    }),
+    waitForRemoteEntry().then(ready => {
+      if (!ready) throw new Error(`Remote ${route} 在 180 秒內沒有提供有效的 remoteEntry.json。`);
+      console.log(`Remote ${route} 已就緒（${remote.port}）`);
+    }),
+  ]);
+} catch (error) {
+  if (!stopping) await fail(error.message);
+  return;
 }
-console.log(`Remote ${route} 已就緒（${remote.port}）`);
 
 const manifest = join(remoteRoot, 'dist', remote.project, 'browser', 'remoteEntry.json');
 try {
@@ -198,12 +223,8 @@ try {
   console.warn(`無法監看 ${route} 的熱更新：${error.message}`);
 }
 
-if (!shellAlreadyUp && !await ensureShell()) {
-  await fail('Shell 在 180 秒內沒有啟動完成。');
-}
-console.log('Shell 已就緒（4200）');
-
 console.log(`開 http://localhost:4200/${route}`);
 if (!noOpen && process.platform === 'darwin') {
   spawn('open', [`http://localhost:4200/${route}`], { stdio: 'ignore', detached: true }).unref();
+}
 }
