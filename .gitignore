@@ -1,1 +1,4 @@
 .shell-start.lock
+node_modules/
+.angular/
+dist/
