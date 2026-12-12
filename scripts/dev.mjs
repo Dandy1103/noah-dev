@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createConnection } from 'node:net';
 import { createInterface } from 'node:readline';
-import { realpathSync, symlinkSync } from 'node:fs';
 import { closeSync, existsSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -183,16 +182,7 @@ if (!existsSync(join(shellRoot, 'package.json'))) {
   process.exit(1);
 }
 
-if (route === 'hrm' && !packageMode && !args.includes('--federated')) {
-  const source = join(remoteRoot, 'src');
-  const link = join(shellRoot, 'src', 'local-hrm');
-  if (!existsSync(link)) symlinkSync(source, link, process.platform === 'win32' ? 'junction' : 'dir');
-  if (realpathSync(link) !== realpathSync(source)) throw new Error(`本機 HRM 來源不符：${link}`);
-  console.log('本機 Shell + HRM：http://localhost:4201/hrm');
-  launch(process.execPath, ['node_modules/@angular/cli/bin/ng.js', 'run', 'noah-shell:serve-original:hrm'], shellRoot);
-} else {
-  await startFederated();
-}
+await startFederated();
 
 async function startFederated() {
 const remoteAlreadyUp = await portOpen(remote.port);
